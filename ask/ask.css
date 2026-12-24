@@ -1,0 +1,12 @@
+body { font: 14px/1.5 system-ui, sans-serif; margin: 0; color: #1a1a1a; }
+main { max-width: 520px; margin: 24px auto; padding: 0 16px; }
+h1 { font-size: 20px; }
+label { display: block; margin-top: 16px; font-weight: 600; }
+input { width: 100%; box-sizing: border-box; padding: 8px; margin-top: 4px; font: inherit; }
+.row { display: flex; gap: 8px; margin-top: 16px; }
+button { padding: 8px 14px; font: inherit; cursor: pointer; }
+.note { color: #555; font-size: 13px; }
+#status.bad { color: #b3261e; }
+#status.ok { color: #1b6e3c; }
+pre { white-space: pre-wrap; background: #f5f5f5; padding: 8px; }
+pre:empty { display: none; }

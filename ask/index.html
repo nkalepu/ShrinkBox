@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ask ShrinkBox settings</title>
+    <link rel="stylesheet" href="ask.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Ask ShrinkBox settings</h1>
+      <p class="note">Bring your own Gemini API key. It is saved in this browser only and sent only to Google's Gemini API. Free-tier requests may be used by Google to improve its products.</p>
+
+      <label for="apiKey">Gemini API key</label>
+      <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key" />
+      <p id="keyState" class="note"></p>
+
+      <label for="model">Model name</label>
+      <input id="model" type="text" autocomplete="off" spellcheck="false" />
+
+      <div class="row">
+        <button id="save">Save</button>
+        <button id="remove">Remove key</button>
+        <button id="test">Test connection</button>
+      </div>
+      <p id="status" role="status"></p>
+      <pre id="result"></pre>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
