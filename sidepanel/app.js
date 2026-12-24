@@ -54,6 +54,13 @@ const plural = (n, one, many) => (n === 1 ? one : many);
 const sum = (list, key) => list.reduce((total, item) => total + (item[key] || 0), 0);
 const openTab = (url) => chrome.tabs.create({ url });
 
+// What the Ask tab may use: the live state, saving it, and locking the UI while an approved action runs.
+const askContext = {
+  getState: () => state,
+  save: () => saveState(state),
+  setBusy: (text) => { ui.busy = text ? { text } : null; viewMain(); },
+};
+
 /* ---------- shared pieces ---------- */
 
 function header(withMenu) {
@@ -203,7 +210,7 @@ function viewMain() {
   const subscribed = all.filter((s) => s.status !== 'unsubscribed');
   const left = all.filter((s) => s.status === 'unsubscribed');
   if (ENABLE_ASK && ui.tab === 'ask') {
-    mount(header(true), ui.message && banner(), tabs(subscribed.length, left.length), askPanel());
+    mount(header(true), ui.message && banner(), tabs(subscribed.length, left.length), askPanel(askContext));
     return;
   }
   const inTab = ui.tab === 'subscribed' ? subscribed : left;

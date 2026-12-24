@@ -20,3 +20,10 @@
 .plan-group h3 { font-size: 13px; margin: 10px 0 2px; }
 .plan-group ul { margin: 0; padding-left: 18px; }
 .plan-group.del h3 { color: #b3261e; }
+.plan-card { border: 1px solid #ddd; border-radius: 8px; padding: 12px; margin-top: 12px; }
+.plan-card h2 { margin-top: 0; }
+.plan-est { color: #333; font-weight: 600; }
+.review-list { list-style: none; padding: 0; margin: 8px 0; }
+.review-row { padding: 6px 0; border-top: 1px solid #eee; }
+.review-row .addr { color: #777; font-size: 12px; }
+.review-what { margin-left: 22px; font-size: 13px; color: #444; }

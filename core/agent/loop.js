@@ -18,6 +18,7 @@ export async function runAgent({ goal, deps, callModel, model = '', session = cr
   const emit = (e) => { try { onEvent?.(e); } catch { /* a UI error must not stop the run */ } };
   const finish = (status, message, plan) => {
     log.outcome = { status, message };
+    if (plan) log.plan = plan;
     emit({ type: 'end', status, message });
     return { status, message, plan, found, log, session };
   };
