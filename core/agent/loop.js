@@ -93,6 +93,7 @@ export async function runAgent({ goal, deps, callModel, model = '', session = cr
     return finish('step_cap', `I need more steps to finish this. Here is what I found so far:\n${so || '(nothing yet)'}`);
   } catch (err) {
     if (err?.name === 'AbortError') return finish('stopped', 'Stopped.');
+    if (err?.name === 'TimeoutError') return finish('stopped', 'That took too long, so I stopped. Nothing was changed.');
     const message = err instanceof AskError ? err.message : `Something went wrong, and nothing was changed. (${String(err?.message || err).slice(0, 150)})`;
     return finish('error', message);
   }
