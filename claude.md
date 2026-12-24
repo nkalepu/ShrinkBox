@@ -1,0 +1,1 @@
+For the Ask ShrinkBox feature, follow docs/ASK_SHRINKBOX_SPEC.md. Never change existing features.
