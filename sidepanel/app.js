@@ -7,6 +7,8 @@ import { loadState, saveState, mergeScan, emptyState } from '../core/storage.js'
 import { DAY, fmt, timeAgo } from '../core/util.js';
 import { askJson, PROVIDERS, currentModel } from '../core/llm.js';
 import { TRIAGE_SCHEMA, TRIAGE_SYSTEM, describeSender } from '../core/schema.js';
+import { ENABLE_ASK } from '../core/config.js';
+import { askPanel } from './ask.js';
 
 const app = document.getElementById('app');
 
@@ -200,6 +202,10 @@ function viewMain() {
   const all = Object.values(state.senders);
   const subscribed = all.filter((s) => s.status !== 'unsubscribed');
   const left = all.filter((s) => s.status === 'unsubscribed');
+  if (ENABLE_ASK && ui.tab === 'ask') {
+    mount(header(true), ui.message && banner(), tabs(subscribed.length, left.length), askPanel());
+    return;
+  }
   const inTab = ui.tab === 'subscribed' ? subscribed : left;
 
   const q = ui.query.trim().toLowerCase();
@@ -297,7 +303,7 @@ function tabs(nSubscribed, nLeft) {
       },
       label
     );
-  return h('div', { class: 'tabs', role: 'tablist' }, tab('subscribed', `Subscribed (${fmt(nSubscribed)})`), tab('left', `Unsubscribed (${fmt(nLeft)})`));
+  return h('div', { class: 'tabs', role: 'tablist' }, tab('subscribed', `Subscribed (${fmt(nSubscribed)})`), tab('left', `Unsubscribed (${fmt(nLeft)})`), ENABLE_ASK && tab('ask', 'Ask'));
 }
 
 function toolbar(selectable) {
