@@ -90,7 +90,7 @@ function details(parts) {
 }
 
 function onEvent(e) {
-  if (e.type === 'say') ui.current = addStep(e.text);
+  if (e.type === 'say') { notice(''); ui.current = addStep(e.text); }
   if (e.type === 'tool') {
     ui.current.append(
       h('p', { class: 'ask-result' + (e.result.ok ? '' : ' bad') }, e.plain),
@@ -247,7 +247,11 @@ async function start() {
       session: createSession(),
       signal,
       onEvent,
-      callModel: ({ system, messages, schema }) => callGeminiStructured({ apiKey, model, system, messages, schema, signal }),
+      callModel: ({ system, messages, schema }) =>
+        callGeminiStructured({
+          apiKey, model, system, messages, schema, signal,
+          onRetry: ({ attempt, waitMs }) => notice(`Gemini is busy. Trying again in ${Math.round(waitMs / 1000)} seconds (retry ${attempt} of 3)…`),
+        }),
     });
     ui.result = result;
     els.copy.hidden = false;

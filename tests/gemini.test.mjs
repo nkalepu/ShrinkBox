@@ -30,11 +30,51 @@ test('maps assistant to model role and keeps the whole history', async () => {
   assert.deepEqual(body.contents.map((c) => c.role), ['user', 'model', 'user']);
 });
 
-for (const [status, code] of [[401, 'bad_key'], [403, 'bad_key'], [429, 'rate_limit'], [404, 'model_not_found'], [500, 'api']]) {
+for (const [status, code] of [[401, 'bad_key'], [403, 'bad_key'], [429, 'rate_limit'], [404, 'model_not_found'], [400, 'api']]) {
   test(`HTTP ${status} becomes ${code}`, async () => {
     await assert.rejects(callGeminiStructured({ ...base, fetch: reply(status, { error: { message: 'nope' } }) }), (e) => e instanceof AskError && e.code === code);
   });
 }
+
+const noWait = async () => {};
+
+test('503 "high demand" is retried and the run carries on when Gemini recovers', async () => {
+  let calls = 0;
+  const retries = [];
+  const fetch = async () => (++calls < 3 ? reply(503, { error: { message: 'This model is currently experiencing high demand.' } })() : reply(200, okBody)());
+  const r = await callGeminiStructured({ ...base, fetch, sleep: noWait, onRetry: (x) => retries.push(x) });
+  assert.equal(calls, 3);
+  assert.deepEqual(r.value, { say: 'hi' });
+  assert.deepEqual(retries.map((x) => x.attempt), [1, 2]);
+});
+
+test('if Gemini stays overloaded, stop with a friendly message after 3 retries', async () => {
+  let calls = 0;
+  const fetch = async () => { calls++; return reply(503, { error: { message: 'busy' } })(); };
+  for (const status of [500, 502, 503, 504]) {
+    calls = 0;
+    await assert.rejects(
+      callGeminiStructured({ ...base, fetch: async () => { calls++; return reply(status, { error: { message: 'busy' } })(); }, sleep: noWait }),
+      (e) => e.code === 'overloaded' && /very busy/.test(e.message) && /What I found above is kept/.test(e.message)
+    );
+    assert.equal(calls, 4); // first try + 3 retries
+  }
+});
+
+test('hard errors are not retried: bad key, rate limit, wrong model', async () => {
+  for (const status of [401, 403, 404, 429]) {
+    let calls = 0;
+    await assert.rejects(callGeminiStructured({ ...base, fetch: async () => { calls++; return reply(status, {})(); }, sleep: noWait }));
+    assert.equal(calls, 1, `status ${status}`);
+  }
+});
+
+test('Stop works while waiting to retry', async () => {
+  const c = new AbortController();
+  const fetch = async () => reply(503, {})();
+  const p = callGeminiStructured({ ...base, fetch, signal: c.signal, onRetry: () => c.abort() });
+  await assert.rejects(p, (e) => e.name === 'AbortError');
+});
 
 test('network failure and missing key are friendly errors', async () => {
   await assert.rejects(callGeminiStructured({ ...base, fetch: async () => { throw new TypeError('fail'); } }), (e) => e.code === 'network');

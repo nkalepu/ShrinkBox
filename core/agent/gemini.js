@@ -6,7 +6,7 @@ import { redact } from './redact.js';
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 
 export class AskError extends Error {
-  // code: no_key | bad_key | rate_limit | model_not_found | network | bad_response | api
+  // code: no_key | bad_key | rate_limit | overloaded | model_not_found | network | bad_response | api
   constructor(code, message) {
     super(message);
     this.code = code;
@@ -43,11 +43,26 @@ async function send(fetchFn, url, init, apiKey) {
     throw new AskError('rate_limit', 'I hit a rate limit. Try again in a minute.');
   if (res.status === 404)
     throw new AskError('model_not_found', 'Gemini does not know that model name. Open Ask settings and pick a current model.');
+  if ([500, 502, 503, 504].includes(res.status)) {
+    // Temporary trouble on Google's side ("high demand"). callGeminiStructured retries these.
+    const err = new AskError('overloaded', 'Gemini is very busy right now, so I stopped. What I found above is kept. Try again in a minute, or pick a different model in Ask settings.');
+    err.retryAfterMs = Math.min(20000, (Number(res.headers?.get?.('retry-after')) || 0) * 1000);
+    throw err;
+  }
   throw new AskError('api', `Gemini returned an error (${res.status}). ${detail}`);
 }
 
+const RETRY_DELAYS_MS = [2000, 5000, 10000]; // up to 3 retries, about 17 seconds in all
+const wait = (ms, signal) =>
+  new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException('Cancelled', 'AbortError'));
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => { clearTimeout(t); reject(new DOMException('Cancelled', 'AbortError')); }, { once: true });
+  });
+
 // messages: [{ role: 'user' | 'assistant', content }]. Returns { value, text, usage, model }.
-export async function callGeminiStructured({ apiKey, model, system, messages, schema, signal, fetch: fetchFn = globalThis.fetch }) {
+// onRetry({ attempt, waitMs }) is called before each wait so the UI can say Gemini is busy.
+export async function callGeminiStructured({ apiKey, model, system, messages, schema, signal, onRetry, sleep = wait, fetch: fetchFn = globalThis.fetch }) {
   if (!apiKey) throw new AskError('no_key', 'Add your Gemini API key in Ask settings first.');
   const url = `${API}/models/${encodeURIComponent(model)}:generateContent`;
   const body = {
@@ -60,12 +75,19 @@ export async function callGeminiStructured({ apiKey, model, system, messages, sc
       responseJsonSchema: schema,
     },
   };
-  const res = await send(
-    fetchFn,
-    url,
-    { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey }, body: JSON.stringify(body), signal },
-    apiKey
-  );
+  const init = { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey }, body: JSON.stringify(body), signal };
+  let res;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await send(fetchFn, url, init, apiKey);
+      break;
+    } catch (err) {
+      if (err.code !== 'overloaded' || attempt >= RETRY_DELAYS_MS.length) throw err;
+      const waitMs = Math.max(RETRY_DELAYS_MS[attempt], err.retryAfterMs || 0);
+      onRetry?.({ attempt: attempt + 1, waitMs });
+      await sleep(waitMs, signal);
+    }
+  }
   let data;
   try {
     data = await res.json();
